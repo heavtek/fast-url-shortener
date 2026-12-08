@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fast URL Shortener — URL Shortener + Real-Time Analytics</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #131a26;
+      --surface-2: #1a2333;
+      --border: #253147;
+      --text: #e6edf7;
+      --muted: #8b9bb4;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #10b981;
+      --red: #ef4444;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container { max-width: 980px; margin: 0 auto; padding: 28px 20px 60px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px;
+    }
+    h1 { margin: 0; font-size: 1.5rem; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; margin-top: 2px; }
+    .pill-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .pill {
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; color: var(--muted);
+    }
+    .pill strong { color: var(--text); }
+    .demo-banner {
+      background: linear-gradient(135deg, rgba(59,130,246,0.14), rgba(16,185,129,0.1));
+      border: 1px solid rgba(59,130,246,0.35);
+      border-radius: 12px; padding: 14px 18px; margin-bottom: 22px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .demo-banner p { margin: 0; font-size: 0.9rem; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px; margin-bottom: 22px;
+    }
+    .form-grid {
+      display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 12px; align-items: end;
+    }
+    @media (max-width: 760px) { .form-grid { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 6px; }
+    input {
+      width: 100%; padding: 10px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--text); font-size: 0.92rem;
+    }
+    input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    button, .btn {
+      cursor: pointer; border: none; border-radius: 8px; padding: 10px 16px;
+      font-size: 0.88rem; font-weight: 600; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-ghost {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      padding: 7px 11px; font-size: 0.8rem;
+    }
+    .btn-ghost:hover { border-color: var(--muted); }
+    .btn-danger {
+      background: rgba(239,68,68,0.12); color: #fca5a5; border: 1px solid rgba(239,68,68,0.3);
+      padding: 7px 11px; font-size: 0.8rem;
+    }
+    .status { margin-top: 12px; font-size: 0.86rem; min-height: 20px; }
+    .status.ok { color: var(--green); }
+    .status.err { color: var(--red); }
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      text-align: left; font-size: 0.76rem; text-transform: uppercase;
+      letter-spacing: 0.04em; color: var(--muted); padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    td { padding: 12px 8px; border-bottom: 1px solid var(--border); font-size: 0.9rem; vertical-align: middle; }
+    .slug-link { color: #60a5fa; font-weight: 600; text-decoration: none; }
+    .slug-link:hover { text-decoration: underline; }
+    .target-url {
+      color: var(--muted); font-size: 0.82rem; max-width: 280px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block;
+    }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Fast URL Shortener</h1>
+        <div class="subtitle">Fast LRU-cached URL Shortener + Real-Time SQL Analytics</div>
+      </div>
+      <div class="pill-row">
+        <div class="pill">Cache Hit Rate: <strong id="cacheHitRate">0%</strong></div>
+        <div class="pill">Cached Keys: <strong id="cacheSize">0</strong></div>
+        <button class="btn-ghost" id="adminToggleBtn" type="button">Admin Mode: OFF</button>
+      </div>
+    </header>
+
+    <div class="demo-banner">
+      <p><strong>Zero-Friction Demo Mode:</strong> Pre-seeded with sample links &amp; 10-day click history. No signup needed.</p>
+      <button class="btn-ghost" id="quickSampleBtn" type="button">+ Create Quick Sample Link</button>
+    </div>
+
+    <div class="card">
+      <form id="createForm" class="form-grid">
+        <div>
+          <label for="targetUrl">Destination URL *</label>
+          <input id="targetUrl" type="url" required placeholder="https://github.com/trending" />
+        </div>
+        <div>
+          <label for="customSlug">Custom Slug (optional)</label>
+          <input id="customSlug" type="text" placeholder="e.g. my-link" pattern="[a-zA-Z0-9_-]{3,32}" />
+        </div>
+        <div>
+          <label for="linkTitle">Label (optional)</label>
+          <input id="linkTitle" type="text" placeholder="e.g. Portfolio" />
+        </div>
+        <button class="btn-primary" type="submit">Shorten URL</button>
+      </form>
+      <div id="formStatus" class="status"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin: 0 0 12px; font-size: 1.05rem;">Shortened Links</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Short Link</th>
+            <th>Destination</th>
+            <th>Total Clicks</th>
+            <th>24h</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="linksBody">
+          <tr><td colspan="5" style="color: var(--muted);">Loading links...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let adminMode = false;
+    const ADMIN_TOKEN = 'demo-admin-token';
+
+    const adminToggleBtn = document.getElementById('adminToggleBtn');
+    const quickSampleBtn = document.getElementById('quickSampleBtn');
+    const createForm = document.getElementById('createForm');
+    const formStatus = document.getElementById('formStatus');
+    const linksBody = document.getElementById('linksBody');
+
+    adminToggleBtn.addEventListener('click', () => {
+      adminMode = !adminMode;
+      adminToggleBtn.textContent = adminMode ? 'Admin Mode: ON' : 'Admin Mode: OFF';
+      adminToggleBtn.style.borderColor = adminMode ? '#10b981' : '';
+    });
+
+    quickSampleBtn.addEventListener('click', () => {
+      const rand = Math.random().toString(36).slice(2, 6);
+      document.getElementById('targetUrl').value = 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Status';
+      document.getElementById('customSlug').value = `demo-${rand}`;
+      document.getElementById('linkTitle').value = 'MDN HTTP Docs';
+      createForm.requestSubmit();
+    });
+
+    function setStatus(msg, ok = true) {
+      formStatus.textContent = msg;
+      formStatus.className = `status ${ok ? 'ok' : 'err'}`;
+    }
+
+    async function loadLinks() {
+      const res = await fetch('/api/links');
+      const data = await res.json();
+      document.getElementById('cacheHitRate').textContent = `${data.cache.hitRate}%`;
+      document.getElementById('cacheSize').textContent = data.cache.size;
+
+      if (!data.links.length) {
+        linksBody.innerHTML = '<tr><td colspan="5" style="color: var(--muted);">No links yet.</td></tr>';
+        return;
+      }
+
+      linksBody.innerHTML = data.links
+        .map(
+          (l) => `
+          <tr>
+            <td>
+              <a class="slug-link" href="/${l.slug}" target="_blank" rel="noopener">/${l.slug}</a>
+              ${l.title ? `<div style="font-size:0.78rem;color:var(--muted)">${escapeHtml(l.title)}</div>` : ''}
+            </td>
+            <td><span class="target-url" title="${escapeHtml(l.target_url)}">${escapeHtml(l.target_url)}</span></td>
+            <td><strong>${l.total_clicks}</strong></td>
+            <td>${l.clicks_24h || 0}</td>
+            <td>
+              <div class="actions">
+                <a class="btn btn-ghost" href="/analytics/${l.slug}">Analytics</a>
+                <button class="btn-ghost" type="button" onclick="copyLink('${l.slug}')">Copy</button>
+                <button class="btn-danger" type="button" onclick="deleteLink('${l.slug}')">Delete</button>
+              </div>
+            </td>
+          </tr>`
+        )
+        .join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    window.copyLink = async (slug) => {
+      const full = `${location.origin}/${slug}`;
+      await navigator.clipboard?.writeText(full);
+      setStatus(`Copied ${full} to clipboard.`);
+    };
+
+    window.deleteLink = async (slug) => {
+      const headers = adminMode ? { 'x-admin-token': ADMIN_TOKEN } : {};
+      const res = await fetch(`/api/links/${encodeURIComponent(slug)}`, { method: 'DELETE', headers });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatus(`${res.status} ${data.error} (Enable Admin Mode at top-right to delete)`, false);
+        return;
+      }
+      setStatus(`Deleted /${slug}.`);
+      loadLinks();
+    };
+
+    createForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const targetUrl = document.getElementById('targetUrl').value.trim();
+      const slug = document.getElementById('customSlug').value.trim();
+      const title = document.getElementById('linkTitle').value.trim();
+
+      const res = await fetch('/api/links', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetUrl, slug: slug || undefined, title: title || undefined }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatus(`${res.status}: ${data.error}`, false);
+        return;
+      }
+      setStatus(`Created /${data.slug} -> ${data.target_url}`);
+      createForm.reset();
+      loadLinks();
+    });
+
+    loadLinks();
+  </script>
+</body>
+</html>

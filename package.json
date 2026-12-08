@@ -1,0 +1,14 @@
+{
+  "name": "url-shortener-analytics",
+  "version": "1.0.0",
+  "description": "Fast URL shortener with LRU caching, sliding-window rate limiting, and real-time SQL click analytics",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "license": "MIT"
+}
